@@ -1,0 +1,371 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"  // Для локальной разработки. В продакшене измените на "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                BigInt            @id @default(autoincrement())
+  email             String            @unique
+  passwordHash      String            @map("password_hash")
+  displayName       String            @map("display_name")
+  role              String            @default("USER")
+  isEmailVerified   Boolean           @default(false) @map("is_email_verified")
+  isBanned          Boolean           @default(false) @map("is_banned")
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  
+  profile           UserProfile?
+  sessions          Session[]
+  emailVerifications EmailVerification[]
+  items             Item[]            @relation("ItemCreator")
+  comments          Comment[]
+  commentVotes      CommentVote[]
+  itemRatings       ItemRating[]
+  downloadLogs      DownloadLog[]
+  auditLogs         AuditLog[]
+
+  @@map("users")
+}
+
+model UserProfile {
+  userId        BigInt    @id @map("user_id")
+  avatarPath    String?   @map("avatar_path")
+  deviceInfo    String?   @map("device_info")
+  bio           String?
+  website       String?
+  location      String?
+  lastSeenAt    DateTime? @map("last_seen_at")
+  
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model Session {
+  id          String   @id
+  userId      BigInt   @map("user_id")
+  ip          String?
+  userAgent   String?  @map("user_agent")
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model EmailVerification {
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt   @map("user_id")
+  token       String   @unique
+  expiresAt   DateTime @map("expires_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verifications")
+}
+
+model Category {
+  id            Int                     @id @default(autoincrement())
+  slug          String                  @unique
+  sort          Int                     @default(0)
+  createdAt     DateTime                @default(now()) @map("created_at")
+  
+  translations  CategoryTranslation[]
+  items         Item[]
+
+  @@map("categories")
+}
+
+model CategoryTranslation {
+  id          Int       @id @default(autoincrement())
+  categoryId  Int       @map("category_id")
+  lang        String
+  title       String
+  
+  category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, lang])
+  @@map("category_translations")
+}
+
+model Tag {
+  id            Int               @id @default(autoincrement())
+  slug          String            @unique
+  createdAt     DateTime          @default(now()) @map("created_at")
+  
+  translations  TagTranslation[]
+  items         ItemTag[]
+
+  @@map("tags")
+}
+
+model TagTranslation {
+  id      Int    @id @default(autoincrement())
+  tagId   Int    @map("tag_id")
+  lang    String
+  title   String
+  
+  tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@unique([tagId, lang])
+  @@map("tag_translations")
+}
+
+model Item {
+  id              BigInt              @id @default(autoincrement())
+  type            String
+  slug            String              @unique
+  os              String
+  architecture    String              @default("X64")
+  license         String              @default("UNKNOWN")
+  categoryId      Int?                @map("category_id")
+  createdBy       BigInt              @map("created_by")
+  publishedAt     DateTime?           @map("published_at")
+  isPublished     Boolean             @default(false) @map("is_published")
+  isFeatured      Boolean             @default(false) @map("is_featured")
+  isVerified      Boolean             @default(false) @map("is_verified")
+  downloads       BigInt              @default(0)
+  views           BigInt              @default(0)
+  rating          Float               @default(0.0)
+  ratingCount     Int                 @default(0) @map("rating_count")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  updatedAt       DateTime            @updatedAt @map("updated_at")
+  
+  category        Category?           @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  creator         User                @relation("ItemCreator", fields: [createdBy], references: [id], onDelete: Restrict)
+  translations    ItemTranslation[]
+  tags            ItemTag[]
+  versions        ItemVersion[]
+  screenshots     ItemScreenshot[]
+  comments        Comment[]
+  ratings         ItemRating[]
+
+  @@index([categoryId])
+  @@index([createdBy])
+  @@index([slug])
+  @@index([isPublished, publishedAt])
+  @@map("items")
+}
+
+model ItemTranslation {
+  id              BigInt  @id @default(autoincrement())
+  itemId          BigInt  @map("item_id")
+  lang            String
+  title           String
+  shortDesc       String? @map("short_desc")
+  description     String?
+  changelog       String?
+  systemRequirements String? @map("system_requirements")
+  metaTitle       String? @map("meta_title")
+  metaDescription String? @map("meta_description")
+  
+  item            Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, lang])
+  @@index([itemId])
+  @@map("item_translations")
+}
+
+model ItemTag {
+  itemId    BigInt @map("item_id")
+  tagId     Int    @map("tag_id")
+  
+  item      Item   @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  tag       Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, tagId])
+  @@map("item_tags")
+}
+
+model ItemVersion {
+  id            BigInt      @id @default(autoincrement())
+  itemId        BigInt      @map("item_id")
+  version       String
+  buildNumber   String?     @map("build_number")
+  releaseDate   DateTime?   @map("release_date")
+  minOsVersion  String?     @map("min_os_version")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  
+  item          Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  files         ItemFile[]
+
+  @@index([itemId])
+  @@map("item_versions")
+}
+
+model ItemFile {
+  id              BigInt      @id @default(autoincrement())
+  versionId       BigInt      @map("version_id")
+  fileName        String      @map("file_name")
+  filePath        String      @map("file_path")
+  fileSize        BigInt?     @map("file_size")
+  extension       String
+  mimeType        String      @map("mime_type")
+  checksumSha256  String?     @map("checksum_sha256")
+  downloadCount   BigInt      @default(0) @map("download_count")
+  isActive        Boolean     @default(true) @map("is_active")
+  createdAt       DateTime    @default(now()) @map("created_at")
+  
+  version         ItemVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  downloadLogs    DownloadLog[]
+
+  @@index([versionId])
+  @@map("item_files")
+}
+
+model ItemScreenshot {
+  id          BigInt   @id @default(autoincrement())
+  itemId      BigInt   @map("item_id")
+  imagePath   String   @map("image_path")
+  caption     String?
+  sort        Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  item        Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@index([itemId])
+  @@map("item_screenshots")
+}
+
+model Comment {
+  id          BigInt        @id @default(autoincrement())
+  itemId      BigInt        @map("item_id")
+  userId      BigInt        @map("user_id")
+  parentId    BigInt?       @map("parent_id")
+  body        String
+  isDeleted   Boolean       @default(false) @map("is_deleted")
+  createdAt   DateTime      @default(now()) @map("created_at")
+  updatedAt   DateTime      @updatedAt @map("updated_at")
+  
+  item        Item          @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  parent      Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies     Comment[]     @relation("CommentReplies")
+  votes       CommentVote[]
+
+  @@index([itemId])
+  @@index([userId])
+  @@index([parentId])
+  @@map("comments")
+}
+
+model CommentVote {
+  commentId   BigInt  @map("comment_id")
+  userId      BigInt  @map("user_id")
+  vote        Int
+  
+  comment     Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([commentId, userId])
+  @@map("comment_votes")
+}
+
+model ItemRating {
+  itemId      BigInt   @map("item_id")
+  userId      BigInt   @map("user_id")
+  rating      Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  item        Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, userId])
+  @@map("item_ratings")
+}
+
+model Banner {
+  id              Int                 @id @default(autoincrement())
+  imagePath       String              @map("image_path")
+  targetUrl       String?             @map("target_url")
+  targetType      String?             @map("target_type")
+  targetId        BigInt?             @map("target_id")
+  sortOrder       Int                 @default(0) @map("sort_order")
+  isActive        Boolean             @default(true) @map("is_active")
+  startDate       DateTime?           @map("start_date")
+  endDate         DateTime?           @map("end_date")
+  createdAt       DateTime            @default(now()) @map("created_at")
+  
+  translations    BannerTranslation[]
+
+  @@map("banners")
+}
+
+model BannerTranslation {
+  id          Int     @id @default(autoincrement())
+  bannerId    Int     @map("banner_id")
+  lang        String
+  title       String
+  subtitle    String?
+  buttonText  String? @map("button_text")
+  
+  banner      Banner  @relation(fields: [bannerId], references: [id], onDelete: Cascade)
+
+  @@unique([bannerId, lang])
+  @@map("banner_translations")
+}
+
+model DownloadLog {
+  id          BigInt   @id @default(autoincrement())
+  fileId      BigInt   @map("file_id")
+  userId      BigInt?  @map("user_id")
+  ip          String?
+  userAgent   String?  @map("user_agent")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  file        ItemFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  user        User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([fileId])
+  @@index([userId])
+  @@map("download_logs")
+}
+
+model AuditLog {
+  id          BigInt   @id @default(autoincrement())
+  userId      BigInt   @map("user_id")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    BigInt   @map("entity_id")
+  oldValues   String?  @map("old_values")
+  newValues   String?  @map("new_values")
+  ip          String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model RateLimit {
+  id          BigInt   @id @default(autoincrement())
+  identifier  String
+  action      String
+  attempts    Int      @default(1)
+  resetAt     DateTime @map("reset_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([identifier, action])
+  @@index([resetAt])
+  @@map("rate_limits")
+}
+
+model Setting {
+  key         String   @id
+  value       String
+  type        String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}
