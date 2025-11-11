@@ -3,18 +3,18 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
+  provider = "sqlite"  // Для локальной разработки. В продакшене измените на "postgresql"
   url      = env("DATABASE_URL")
 }
 
 model User {
   id                BigInt            @id @default(autoincrement())
-  email             String            @unique @db.VarChar(190)
-  passwordHash      String            @map("password_hash") @db.VarChar(255)
-  displayName       String            @map("display_name") @db.VarChar(100)
-  role              UserRole          @default(USER)
-  isEmailVerified   Boolean           @default(false) @map("is_email_verified") @db.TinyInt
-  isBanned          Boolean           @default(false) @map("is_banned") @db.TinyInt
+  email             String            @unique
+  passwordHash      String            @map("password_hash")
+  displayName       String            @map("display_name")
+  role              String            @default("USER")
+  isEmailVerified   Boolean           @default(false) @map("is_email_verified")
+  isBanned          Boolean           @default(false) @map("is_banned")
   createdAt         DateTime          @default(now()) @map("created_at")
   updatedAt         DateTime          @updatedAt @map("updated_at")
   
@@ -31,21 +31,13 @@ model User {
   @@map("users")
 }
 
-enum UserRole {
-  USER
-  MODERATOR
-  ADMIN
-
-  @@map("user_role")
-}
-
 model UserProfile {
   userId        BigInt    @id @map("user_id")
-  avatarPath    String?   @map("avatar_path") @db.VarChar(255)
-  deviceInfo    String?   @map("device_info") @db.VarChar(255)
-  bio           String?   @db.Text
-  website       String?   @db.VarChar(255)
-  location      String?   @db.VarChar(100)
+  avatarPath    String?   @map("avatar_path")
+  deviceInfo    String?   @map("device_info")
+  bio           String?
+  website       String?
+  location      String?
   lastSeenAt    DateTime? @map("last_seen_at")
   
   user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -54,10 +46,10 @@ model UserProfile {
 }
 
 model Session {
-  id          String   @id @db.Char(64)
+  id          String   @id
   userId      BigInt   @map("user_id")
-  ip          Bytes?   @db.VarBinary(16)
-  userAgent   String?  @map("user_agent") @db.VarChar(255)
+  ip          String?
+  userAgent   String?  @map("user_agent")
   expiresAt   DateTime @map("expires_at")
   createdAt   DateTime @default(now()) @map("created_at")
   
@@ -70,7 +62,7 @@ model Session {
 model EmailVerification {
   id          BigInt   @id @default(autoincrement())
   userId      BigInt   @map("user_id")
-  token       String   @unique @db.VarChar(64)
+  token       String   @unique
   expiresAt   DateTime @map("expires_at")
   createdAt   DateTime @default(now()) @map("created_at")
   
@@ -82,7 +74,7 @@ model EmailVerification {
 
 model Category {
   id            Int                     @id @default(autoincrement())
-  slug          String                  @unique @db.VarChar(120)
+  slug          String                  @unique
   sort          Int                     @default(0)
   createdAt     DateTime                @default(now()) @map("created_at")
   
@@ -95,8 +87,8 @@ model Category {
 model CategoryTranslation {
   id          Int       @id @default(autoincrement())
   categoryId  Int       @map("category_id")
-  lang        String    @db.Char(2)
-  title       String    @db.VarChar(150)
+  lang        String
+  title       String
   
   category    Category  @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
@@ -106,7 +98,7 @@ model CategoryTranslation {
 
 model Tag {
   id            Int               @id @default(autoincrement())
-  slug          String            @unique @db.VarChar(120)
+  slug          String            @unique
   createdAt     DateTime          @default(now()) @map("created_at")
   
   translations  TagTranslation[]
@@ -118,8 +110,8 @@ model Tag {
 model TagTranslation {
   id      Int    @id @default(autoincrement())
   tagId   Int    @map("tag_id")
-  lang    String @db.Char(2)
-  title   String @db.VarChar(150)
+  lang    String
+  title   String
   
   tag     Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
@@ -129,20 +121,20 @@ model TagTranslation {
 
 model Item {
   id              BigInt              @id @default(autoincrement())
-  type            ItemType
-  slug            String              @unique @db.VarChar(190)
-  os              OS
-  architecture    Architecture        @default(X64)
-  license         License             @default(UNKNOWN)
+  type            String
+  slug            String              @unique
+  os              String
+  architecture    String              @default("X64")
+  license         String              @default("UNKNOWN")
   categoryId      Int?                @map("category_id")
   createdBy       BigInt              @map("created_by")
   publishedAt     DateTime?           @map("published_at")
-  isPublished     Boolean             @default(false) @map("is_published") @db.TinyInt
-  isFeatured      Boolean             @default(false) @map("is_featured") @db.TinyInt
-  isVerified      Boolean             @default(false) @map("is_verified") @db.TinyInt
+  isPublished     Boolean             @default(false) @map("is_published")
+  isFeatured      Boolean             @default(false) @map("is_featured")
+  isVerified      Boolean             @default(false) @map("is_verified")
   downloads       BigInt              @default(0)
   views           BigInt              @default(0)
-  rating          Decimal             @default(0.0) @db.Decimal(3, 2)
+  rating          Float               @default(0.0)
   ratingCount     Int                 @default(0) @map("rating_count")
   createdAt       DateTime            @default(now()) @map("created_at")
   updatedAt       DateTime            @updatedAt @map("updated_at")
@@ -163,58 +155,22 @@ model Item {
   @@map("items")
 }
 
-enum ItemType {
-  PROGRAM
-  BUILD
-
-  @@map("item_type")
-}
-
-enum OS {
-  WINDOWS
-  MACOS
-  LINUX
-  CROSS_PLATFORM
-
-  @@map("os")
-}
-
-enum Architecture {
-  X64
-  X86
-  ARM64
-  UNIVERSAL
-
-  @@map("architecture")
-}
-
-enum License {
-  FREE
-  OPENSOURCE
-  TRIAL
-  COMMERCIAL
-  UNKNOWN
-
-  @@map("license")
-}
-
 model ItemTranslation {
   id              BigInt  @id @default(autoincrement())
   itemId          BigInt  @map("item_id")
-  lang            String  @db.Char(2)
-  title           String  @db.VarChar(200)
-  shortDesc       String? @map("short_desc") @db.VarChar(300)
-  description     String? @db.MediumText
-  changelog       String? @db.MediumText
-  systemRequirements String? @map("system_requirements") @db.Text
-  metaTitle       String? @map("meta_title") @db.VarChar(200)
-  metaDescription String? @map("meta_description") @db.VarChar(300)
+  lang            String
+  title           String
+  shortDesc       String? @map("short_desc")
+  description     String?
+  changelog       String?
+  systemRequirements String? @map("system_requirements")
+  metaTitle       String? @map("meta_title")
+  metaDescription String? @map("meta_description")
   
   item            Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
 
   @@unique([itemId, lang])
   @@index([itemId])
-  @@fulltext([title, shortDesc, description])
   @@map("item_translations")
 }
 
@@ -232,10 +188,10 @@ model ItemTag {
 model ItemVersion {
   id            BigInt      @id @default(autoincrement())
   itemId        BigInt      @map("item_id")
-  version       String      @db.VarChar(50)
-  buildNumber   String?     @map("build_number") @db.VarChar(50)
-  releaseDate   DateTime?   @map("release_date") @db.Date
-  minOsVersion  String?     @map("min_os_version") @db.VarChar(50)
+  version       String
+  buildNumber   String?     @map("build_number")
+  releaseDate   DateTime?   @map("release_date")
+  minOsVersion  String?     @map("min_os_version")
   createdAt     DateTime    @default(now()) @map("created_at")
   
   item          Item        @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -248,14 +204,14 @@ model ItemVersion {
 model ItemFile {
   id              BigInt      @id @default(autoincrement())
   versionId       BigInt      @map("version_id")
-  fileName        String      @map("file_name") @db.VarChar(255)
-  filePath        String      @map("file_path") @db.VarChar(255)
+  fileName        String      @map("file_name")
+  filePath        String      @map("file_path")
   fileSize        BigInt?     @map("file_size")
-  extension       String      @db.VarChar(10)
-  mimeType        String      @map("mime_type") @db.VarChar(100)
-  checksumSha256  String?     @map("checksum_sha256") @db.Char(64)
+  extension       String
+  mimeType        String      @map("mime_type")
+  checksumSha256  String?     @map("checksum_sha256")
   downloadCount   BigInt      @default(0) @map("download_count")
-  isActive        Boolean     @default(true) @map("is_active") @db.TinyInt
+  isActive        Boolean     @default(true) @map("is_active")
   createdAt       DateTime    @default(now()) @map("created_at")
   
   version         ItemVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
@@ -268,8 +224,8 @@ model ItemFile {
 model ItemScreenshot {
   id          BigInt   @id @default(autoincrement())
   itemId      BigInt   @map("item_id")
-  imagePath   String   @map("image_path") @db.VarChar(255)
-  caption     String?  @db.VarChar(255)
+  imagePath   String   @map("image_path")
+  caption     String?
   sort        Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at")
   
@@ -284,8 +240,8 @@ model Comment {
   itemId      BigInt        @map("item_id")
   userId      BigInt        @map("user_id")
   parentId    BigInt?       @map("parent_id")
-  body        String        @db.Text
-  isDeleted   Boolean       @default(false) @map("is_deleted") @db.TinyInt
+  body        String
+  isDeleted   Boolean       @default(false) @map("is_deleted")
   createdAt   DateTime      @default(now()) @map("created_at")
   updatedAt   DateTime      @updatedAt @map("updated_at")
   
@@ -304,7 +260,7 @@ model Comment {
 model CommentVote {
   commentId   BigInt  @map("comment_id")
   userId      BigInt  @map("user_id")
-  vote        Int     @db.TinyInt
+  vote        Int
   
   comment     Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
   user        User    @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -316,7 +272,7 @@ model CommentVote {
 model ItemRating {
   itemId      BigInt   @map("item_id")
   userId      BigInt   @map("user_id")
-  rating      Int      @db.TinyInt
+  rating      Int
   createdAt   DateTime @default(now()) @map("created_at")
   
   item        Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
@@ -328,12 +284,12 @@ model ItemRating {
 
 model Banner {
   id              Int                 @id @default(autoincrement())
-  imagePath       String              @map("image_path") @db.VarChar(255)
-  targetUrl       String?             @map("target_url") @db.VarChar(255)
-  targetType      BannerTargetType?   @map("target_type")
+  imagePath       String              @map("image_path")
+  targetUrl       String?             @map("target_url")
+  targetType      String?             @map("target_type")
   targetId        BigInt?             @map("target_id")
   sortOrder       Int                 @default(0) @map("sort_order")
-  isActive        Boolean             @default(true) @map("is_active") @db.TinyInt
+  isActive        Boolean             @default(true) @map("is_active")
   startDate       DateTime?           @map("start_date")
   endDate         DateTime?           @map("end_date")
   createdAt       DateTime            @default(now()) @map("created_at")
@@ -343,21 +299,13 @@ model Banner {
   @@map("banners")
 }
 
-enum BannerTargetType {
-  ITEM
-  CATEGORY
-  EXTERNAL
-
-  @@map("banner_target_type")
-}
-
 model BannerTranslation {
   id          Int     @id @default(autoincrement())
   bannerId    Int     @map("banner_id")
-  lang        String  @db.Char(2)
-  title       String  @db.VarChar(200)
-  subtitle    String? @db.VarChar(300)
-  buttonText  String? @map("button_text") @db.VarChar(50)
+  lang        String
+  title       String
+  subtitle    String?
+  buttonText  String? @map("button_text")
   
   banner      Banner  @relation(fields: [bannerId], references: [id], onDelete: Cascade)
 
@@ -369,8 +317,8 @@ model DownloadLog {
   id          BigInt   @id @default(autoincrement())
   fileId      BigInt   @map("file_id")
   userId      BigInt?  @map("user_id")
-  ip          Bytes?   @db.VarBinary(16)
-  userAgent   String?  @map("user_agent") @db.VarChar(255)
+  ip          String?
+  userAgent   String?  @map("user_agent")
   createdAt   DateTime @default(now()) @map("created_at")
   
   file        ItemFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
@@ -384,12 +332,12 @@ model DownloadLog {
 model AuditLog {
   id          BigInt   @id @default(autoincrement())
   userId      BigInt   @map("user_id")
-  action      String   @db.VarChar(100)
-  entityType  String   @map("entity_type") @db.VarChar(50)
+  action      String
+  entityType  String   @map("entity_type")
   entityId    BigInt   @map("entity_id")
-  oldValues   String?  @map("old_values") @db.Json
-  newValues   String?  @map("new_values") @db.Json
-  ip          Bytes?   @db.VarBinary(16)
+  oldValues   String?  @map("old_values")
+  newValues   String?  @map("new_values")
+  ip          String?
   createdAt   DateTime @default(now()) @map("created_at")
   
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -401,8 +349,8 @@ model AuditLog {
 
 model RateLimit {
   id          BigInt   @id @default(autoincrement())
-  identifier  String   @db.VarChar(100)
-  action      String   @db.VarChar(50)
+  identifier  String
+  action      String
   attempts    Int      @default(1)
   resetAt     DateTime @map("reset_at")
   createdAt   DateTime @default(now()) @map("created_at")
@@ -413,20 +361,11 @@ model RateLimit {
 }
 
 model Setting {
-  key         String   @id @db.VarChar(100)
-  value       String   @db.Text
-  type        SettingType
+  key         String   @id
+  value       String
+  type        String
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 
   @@map("settings")
-}
-
-enum SettingType {
-  STRING
-  INTEGER
-  BOOLEAN
-  JSON
-
-  @@map("setting_type")
 }

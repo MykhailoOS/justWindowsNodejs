@@ -47,20 +47,20 @@ Write-Host "✅ Prisma Client generated" -ForegroundColor Green
 Write-Host ""
 
 # Push schema to database
-Write-Host "🗄️  Pushing schema to database..." -ForegroundColor Cyan
-Write-Host "⚠️  This will create tables in your database" -ForegroundColor Yellow
+Write-Host "🗄️  Creating SQLite database..." -ForegroundColor Cyan
+Write-Host "⚠️  This will create a local database file (dev.db)" -ForegroundColor Yellow
 $response = Read-Host "Continue? (y/n)"
 
 if ($response -match "^[Yy]$") {
     npx prisma db push
     
     if ($LASTEXITCODE -ne 0) {
-        Write-Host "❌ Failed to push schema to database" -ForegroundColor Red
-        Write-Host "Please check your DATABASE_URL in .env" -ForegroundColor Yellow
+        Write-Host "❌ Failed to create database" -ForegroundColor Red
+        Write-Host "Please check your configuration" -ForegroundColor Yellow
         exit 1
     }
     
-    Write-Host "✅ Database schema created" -ForegroundColor Green
+    Write-Host "✅ Database created (dev.db)" -ForegroundColor Green
 } else {
     Write-Host "⏭️  Skipped database setup" -ForegroundColor Yellow
 }
@@ -68,11 +68,19 @@ if ($response -match "^[Yy]$") {
 Write-Host ""
 Write-Host "✨ Setup complete!" -ForegroundColor Green
 Write-Host ""
-Write-Host "Next steps:"
-Write-Host "1. Update .env with your credentials (if you haven't already)"
-Write-Host "2. Run 'npm run dev' to start the development server"
-Write-Host "3. Open http://localhost:3000 in your browser"
-Write-Host "4. Register a new user and set their role to ADMIN in Prisma Studio"
+Write-Host "📊 Database: SQLite (local file)" -ForegroundColor Cyan
+Write-Host "   File: dev.db" -ForegroundColor Cyan
+Write-Host "   Perfect for development!" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "For more information, see SETUP.md"
+Write-Host "Next steps:"
+Write-Host "1. Run 'npm run dev' to start the development server"
+Write-Host "2. Open http://localhost:3000 in your browser"
+Write-Host "3. Register a new user"
+Write-Host "4. Run 'npx prisma studio' to open database GUI"
+Write-Host "5. Set your user role to ADMIN in Prisma Studio"
+Write-Host ""
+Write-Host "💡 Tips:" -ForegroundColor Yellow
+Write-Host "   - Use 'npx prisma studio' to manage your database"
+Write-Host "   - See DATABASE.md for PostgreSQL setup (production)"
+Write-Host "   - See SETUP.md for detailed instructions"
 Write-Host ""
